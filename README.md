@@ -46,8 +46,9 @@ then open http://localhost:8000/. (Opening `index.html` straight from disk also 
 
 ## Versions
 
-The version is shown in the page footer. When you publish an update, change the `fl-version` line near the end of `index.html` and the `"version"` value in its structured data (search for `"version"`).
+The version is shown in the page footer and is also added to the style and script addresses in `index.html` (for example `app.js?v=1.3.1`), so browsers always load the files that match the page. When you publish an update, find and replace the old version number everywhere in `index.html`. The `_headers` file makes browsers check for new code and styles on every visit.
 
+- 1.3.1 (December 19, 2026): browsers now always load the current styles and code with the page (fixes a sideways scrollbar seen with an old cached copy).
 - 1.3 (December 19, 2026): easier mouse navigation: pointer snaps to the nearest place, clickable names, zoom and pan buttons with drag to pan, county city list with previous/next, counties framed on their cities, no stray neighbor dots, profile no longer overflows.
 - 1.2 (December 19, 2026): close-up insets for Southeast Florida and Tampa Bay, clearer dots and labels, sharper dark-mode grays.
 - 1.1 (December 19, 2026): eight-chapter story; public-safety comparison; homeowner savings; local officials' estimates; chapter indicator; shareable links.
