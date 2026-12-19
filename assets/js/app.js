@@ -74,8 +74,8 @@
     {name:'What changed', view:'lost', title:'Crimson marks the most exposed places · gray shows the share of revenue lost', label:'Map of Florida. Most exposed places in crimson; gray shows the share of revenue lost.'},
     {name:'The picture', view:'lost', title:'Crimson marks the most exposed places · gray shows the share of revenue lost', label:'Map of Florida. Most exposed places in crimson; gray shows the share of revenue lost.'},
     {name:'Most exposed', view:'lost', focus:['Most exposed'], title:'The 51 most exposed places', label:'Map of Florida with the most exposed places in crimson.'},
-    {name:'Highly exposed', view:'lost', focus:['Highly exposed'], rings:true, title:'Highly exposed places, ringed in crimson', label:'Map of Florida with the highly exposed places ringed in crimson.'},
-    {name:'Less exposed', view:'lost', focus:['Moderately exposed','Less exposed'], title:'Moderately and less exposed places', label:'Map of Florida with the moderately and less exposed places shown.'},
+    {name:'Highly exposed', view:'lost', focus:['Highly exposed'], rings:true, labelGroup:'high', title:'Highly exposed places, ringed in crimson', label:'Map of Florida with the highly exposed places ringed in crimson.'},
+    {name:'Less exposed', view:'lost', focus:['Moderately exposed','Less exposed'], labelGroup:'low', title:'Moderately and less exposed places', label:'Map of Florida with the moderately and less exposed places shown.'},
     {name:'On the ground', view:'lost', names:FL.ONGROUND, title:'Places whose officials have put numbers on the loss', label:'Map of Florida showing the 16 cities and counties whose officials have published their own Amendment 3 estimates.'},
     {name:'Miami-Dade', view:'lost', county:'Miami-Dade', rings:true, title:'Miami-Dade County · crimson = most exposed, ring = highly exposed', label:'Map of Miami-Dade County cities by exposure.'},
     {name:'What we don\'t know yet', view:'lost', title:'Crimson marks the most exposed places · gray shows the share of revenue lost', label:'Map of Florida. Most exposed places in crimson; gray shows the share of revenue lost.'}
@@ -356,7 +356,7 @@ dash.calc('mdMost', {
         pat.append('rect').attr('width',7).attr('height',7).style('fill','var(--fl-hatch-a)');
         pat.append('line').attr('x1',1).attr('y1',0).attr('x2',1).attr('y2',7).style('stroke','var(--fl-hatch-b)').attr('stroke-width',2.2);
         const g = svg.append('g');
-        const r = {wrap, msg, svg, g, gC:g.append('g'), gP:g.append('g'), gL:g.append('g'), gH:g.append('g'), gS:svg.append('g').attr('class','fl-scale').attr('aria-hidden','true'),
+        const r = {wrap, msg, svg, g, gC:g.append('g'), gB:g.append('g'), gP:g.append('g'), gL:g.append('g'), gH:g.append('g'), gI:svg.append('g').attr('class','fl-insets'), gS:svg.append('g').attr('class','fl-scale').attr('aria-hidden','true'),
           tip: wrap.append('div').attr('class','fl-tip').attr('id','fl-tip-' + name).attr('role','tooltip').attr('hidden', true), name, tf:null, hideT:null, tipFor:null};
         r.tip.on('mouseenter', () => clearTimeout(r.hideT)).on('mouseleave', () => FL.hideTip(r));
         FL.tips.push(r);
@@ -365,6 +365,12 @@ dash.calc('mdMost', {
       update(el, r){ FL.renderMap(el, r, getOpts()); }
     };
   };
+
+  FL.INSETS = [
+    {key:'tb', name:'Tampa Bay', bbox:[[-82.88, 27.56], [-82.24, 28.34]]},
+    {key:'se', name:'Southeast Florida', bbox:[[-80.56, 25.42], [-79.99, 26.98]]}
+  ];
+  FL.inBox = (c, b) => c.lon >= b[0][0] && c.lon <= b[1][0] && c.lat >= b[0][1] && c.lat <= b[1][1];
 
   FL.renderMap = function(el, r, o){
     const [geo, C, K] = FL.ready('geo', 'cities', 'counties');
@@ -375,7 +381,6 @@ dash.calc('mdMost', {
     r.svg.attr('hidden', null); r.msg.attr('hidden', true);
     const w = Math.max(280, el.clientWidth || 600);
     const vh = window.innerHeight || 900;
-    const top = el.getBoundingClientRect().top + (window.scrollY || 0);
     const h = o.fillHeight ? Math.round(Math.max(300, el.clientHeight || vh * 0.7)) : Math.round(Math.max(340, Math.min(w * 0.86, vh * 0.78, 820)));
     r.svg.attr('viewBox', `0 0 ${w} ${h}`).attr('aria-label', o.label);
     const feats = geo.data.features;
@@ -385,6 +390,7 @@ dash.calc('mdMost', {
     const hatch = `url(#fl-hatch-${r.name})`;
     const view = o.view;
     const rings = !!(o.rings || o.county);
+    const story = !o.interactive;
 
     let k = 1, tx = 0, ty = 0;
     const sel = o.county ? feats.find(f => f.properties.county === o.county) : null;
@@ -394,7 +400,7 @@ dash.calc('mdMost', {
       const pts = C.data.filter(c => FL.counties(c).includes(o.county) && c.lon != null).map(c => proj([c.lon, c.lat]));
       if(pts.length >= 8){
         const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
-        let cb = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
+        const cb = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
         const area = q => (q[1][0] - q[0][0]) * (q[1][1] - q[0][1]);
         if(area(cb) < 0.35 * area(b)){
           const px = Math.max(8, (cb[1][0] - cb[0][0]) * 0.3), py = Math.max(8, (cb[1][1] - cb[0][1]) * 0.18);
@@ -411,16 +417,35 @@ dash.calc('mdMost', {
       else r.g.attr('transform', tf);
       r.tf = tf;
     }
-    const inFocus = (d, kind) => o.names ? !!(d && o.names[kind === 'county' ? 'counties' : 'cities'].includes(d.name)) : (!o.focus || (d && o.focus.includes(d.exposure)));
+
+    // ---- what is in focus, and how each mark looks ----
+    const focusCity = c => o.names ? o.names.cities.includes(c.name) : (!o.focus || o.focus.includes(c.exposure));
+    const focusCounty = d => o.names ? !!(d && o.names.counties.includes(d.name)) : (!o.focus || (d && o.focus.includes(d.exposure)));
+    const countyLive = f => { const d = kBy.get(f.properties.county); return o.county ? f.properties.county === o.county : focusCounty(d); };
     const fillOf = d => d && d.exposure === 'Most exposed' ? 'var(--fl-crimson)' : (FL.gray(view, d) || hatch);
+    const countyFill = f => countyLive(f) ? fillOf(kBy.get(f.properties.county)) : 'var(--fl-mute)';
+    const countyClass = f => {
+      const d = kBy.get(f.properties.county) || {}, live = countyLive(f);
+      return 'fl-county' + (d.exposure === 'Most exposed' ? (live ? ' is-most' : ' is-most-out') : '') + (live && rings && d.exposure === 'Highly exposed' ? ' is-high' : '') + (live ? '' : ' is-out') + (o.interactive ? ' is-click' : '') + (f.properties.county === o.county ? ' is-sel' : '');
+    };
+    const inSel = c => !o.county || FL.counties(c).includes(o.county);
+    const cityLive = c => inSel(c) && focusCity(c);
+    const cityClass = c => 'fl-city' + (!cityLive(c) ? ' is-out' : c.exposure === 'Most exposed' ? ' is-most' : (rings && c.exposure === 'Highly exposed' ? ' is-high' : '')) + (c.name === o.city ? ' is-sel' : '');
+    const cityFill = c => !cityLive(c) ? 'var(--fl-mute-dot)' : (rings && c.exposure === 'Highly exposed') ? 'var(--color-bg)' : fillOf(c);
+    // story: size by exposure so the small towns the story is about are easy to see; explore: size by population
+    const rs = d3.scaleSqrt().domain([0, 1000000]).range([0, sel ? 20 : 11]);
+    const baseR = c => story
+      ? (!cityLive(c) ? 2.2 : c.exposure === 'Most exposed' ? 5.2 : c.exposure === 'Highly exposed' ? 4.6 : 3.4) * (sel ? 1.5 : 1) * Math.max(0.6, Math.min(1, w / 640))
+      : Math.max(sel ? 5 : 2.4, rs(c.pop2025 || 0));
+    const vr = c => baseR(c) + (cityLive(c) && rings && c.exposure === 'Highly exposed' ? 0.8 : 0);
     const show = (ev, d, kind, at) => FL.showTip(r, ev, d, kind, view, !!o.interactive, at);
+    const pickCounty = f => { if(o.interactive) FL.select({county: f.properties.county, city: null}); };
+    const pickCity = c => { if(o.interactive) FL.select({county: o.county && FL.counties(c).includes(o.county) ? o.county : FL.counties(c)[0], city: c.name}); };
 
     r.gC.selectAll('path').data(feats, f => f.properties.county).join('path')
-      .attr('class', f => { const d = kBy.get(f.properties.county) || {}; return 'fl-county' + (d.exposure === 'Most exposed' ? ' is-most' : '') + (rings && d.exposure === 'Highly exposed' ? ' is-high' : '') + (o.interactive ? ' is-click' : '') + (f.properties.county === o.county ? ' is-sel' : ''); })
+      .attr('class', countyClass)
       .attr('d', path)
-      .style('fill', f => fillOf(kBy.get(f.properties.county)))
-      .style('fill-opacity', f => { const d = kBy.get(f.properties.county); if(o.county) return f.properties.county === o.county ? 1 : 0.35; return inFocus(d, 'county') ? 1 : 0.22; })
-      .style('stroke-opacity', f => { const d = kBy.get(f.properties.county); return (o.county && f.properties.county !== o.county) || !inFocus(d, 'county') ? 0.45 : 1; })
+      .style('fill', countyFill)
       .attr('tabindex', f => !o.interactive ? null : (sel && f.properties.county !== o.county ? -1 : 0))
       .attr('role', o.interactive ? 'button' : null)
       .attr('aria-label', f => { if(!o.interactive) return null; const d = kBy.get(f.properties.county); return f.properties.county + ' County, ' + (d ? d.exposure.toLowerCase() + ', ' + FL.money(d.loss2829) + ' loss' : ''); })
@@ -428,23 +453,18 @@ dash.calc('mdMost', {
       .on('mouseleave', () => FL.hideTip(r))
       .on('focus', (ev, f) => { const d = kBy.get(f.properties.county); if(!d || FL._quiet) return; const c = path.centroid(f); show(ev, d, 'county', [c[0] * k + tx, c[1] * k + ty]); })
       .on('blur', () => FL.hideTip(r, true))
-      .on('click', (ev, f) => { const d = kBy.get(f.properties.county); if(o.interactive) FL.select({county: f.properties.county, city: null}); else if(d) show(ev, d, 'county'); })
-      .on('keydown', (ev, f) => { if(o.interactive && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); FL.select({county: f.properties.county, city: null}); FL.refocus('#explore-map path.fl-county.is-sel'); } });
-    r.gC.selectAll('path.is-high').raise(); r.gC.selectAll('path.is-most').raise(); r.gC.selectAll('path.is-sel').raise();
+      .on('click', (ev, f) => { const d = kBy.get(f.properties.county); if(o.interactive) pickCounty(f); else if(d) show(ev, d, 'county'); })
+      .on('keydown', (ev, f) => { if(o.interactive && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); pickCounty(f); FL.refocus('#explore-map path.fl-county.is-sel'); } });
+    r.gC.selectAll('path.is-most-out').raise(); r.gC.selectAll('path.is-high').raise(); r.gC.selectAll('path.is-most').raise(); r.gC.selectAll('path.is-sel').raise();
 
-    const rs = d3.scaleSqrt().domain([0, 1000000]).range([0, sel ? 20 : 11]);
-    const inSel = c => !o.county || FL.counties(c).includes(o.county);
-    const crim = c => c.exposure === 'Most exposed' || c.exposure === 'Highly exposed';
     const shown = c => sel ? true : o.names ? o.names.cities.includes(c.name) : (o.focus ? o.focus.includes(c.exposure) : c.exposure === 'Most exposed');
     const cities = C.data.filter(shown).sort((a, b) => (b.pop2025 || 0) - (a.pop2025 || 0));
-    const vr = c => (Math.max(sel ? 5 : 2.4, rs(c.pop2025 || 0)) + (rings && c.exposure === 'Highly exposed' ? 1.2 : 0));
     const xy = c => proj([c.lon, c.lat]);
     r.gP.selectAll('circle').data(cities, d => d.name).join('circle')
-      .attr('class', c => 'fl-city' + (c.exposure === 'Most exposed' ? ' is-most' : '') + (rings && c.exposure === 'Highly exposed' ? ' is-high' : '') + (c.name === o.city ? ' is-sel' : ''))
+      .attr('class', cityClass)
       .attr('cx', c => xy(c)[0]).attr('cy', c => xy(c)[1])
       .attr('r', c => vr(c) / k)
-      .style('fill', c => fillOf(c))
-      .style('opacity', c => !inSel(c) ? 0.12 : (inFocus(c) ? 1 : 0.16));
+      .style('fill', cityFill);
     const hitList = cities.filter(inSel).slice();
     if(sel) hitList.sort((a, b) => xy(a)[1] - xy(b)[1] || xy(a)[0] - xy(b)[0]);
     const focusable = !!(o.interactive && sel);
@@ -459,21 +479,30 @@ dash.calc('mdMost', {
       .on('mouseleave', () => FL.hideTip(r))
       .on('focus', (ev, c) => { if(FL._quiet) return; const p = xy(c); show(ev, c, 'city', [p[0] * k + tx, p[1] * k + ty]); })
       .on('blur', () => FL.hideTip(r, true))
-      .on('click', (ev, c) => { ev.stopPropagation(); if(o.interactive) FL.select({county: o.county && FL.counties(c).includes(o.county) ? o.county : FL.counties(c)[0], city: c.name}); else show(ev, c, 'city'); })
-      .on('keydown', (ev, c) => { if(o.interactive && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); const nm = c.name; FL.select({county: o.county || FL.counties(c)[0], city: nm}); FL.refocus(() => [...document.querySelectorAll('#explore-map .fl-hit')].find(x => x.__data__ && x.__data__.name === nm)); } });
+      .on('click', (ev, c) => { ev.stopPropagation(); if(o.interactive) pickCity(c); else show(ev, c, 'city'); })
+      .on('keydown', (ev, c) => { if(o.interactive && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); const nm = c.name; pickCity(c); FL.refocus(() => [...document.querySelectorAll('#explore-map .fl-hit')].find(x => x.__data__ && x.__data__.name === nm)); } });
 
-    // direct labels: the places the view is about, without collisions
+    // ---- insets for the two dense metros, placed in the empty Gulf of Mexico ----
+    const insets = !sel ? FL.layoutInsets(proj, w, h) : null;
+    const inInset = c => !!insets && insets.some(it => FL.inBox(c, it.bbox));
+
+    // ---- direct labels: places the chapter names first, then the most exposed, then the largest ----
+    const first = o.labelFirst || [];
+    const pri = c => { const i = first.indexOf(c.name); return i < 0 ? 999 : i; };
+    const byPri = (a, b) => pri(a) - pri(b) || (b.name === o.city) - (a.name === o.city) || (b.exposure === 'Most exposed') - (a.exposure === 'Most exposed') || (b.pop2025 || 0) - (a.pop2025 || 0);
     let cand;
-    if(sel) cand = cities.filter(inSel).sort((a, b) => (b.name === o.city) - (a.name === o.city) || (b.exposure === 'Most exposed') - (a.exposure === 'Most exposed') || (b.pop2025 || 0) - (a.pop2025 || 0));
+    if(sel) cand = cities.filter(inSel);
     else if(o.names) cand = cities.filter(c => o.names.cities.includes(c.name));
     else if(o.focus) cand = cities.filter(c => o.focus.includes(c.exposure));
     else cand = cities.filter(c => c.exposure === 'Most exposed');
+    cand = cand.filter(c => !inInset(c)).sort(o.names ? ((a, b) => o.names.order.indexOf(a.name) - o.names.order.indexOf(b.name)) : byPri);
     let items = cand.map(c => { const p = xy(c); return {key:c.name, text:c.name, x:p[0], y:p[1], off:vr(c) + 4, most:c.exposure === 'Most exposed', rank:o.names ? o.names.order.indexOf(c.name) : 0}; });
     if(o.names && !sel){
-      feats.filter(f => o.names.counties.includes(f.properties.county)).forEach(f => { const c = path.centroid(f); const t = f.properties.county + ' County'; items.push({key:'county:' + f.properties.county, text:t, x:c[0], y:c[1], off:-t.length * 4.3 * 1, most:false, county:true, rank:o.names.order.indexOf(f.properties.county)}); });
+      feats.filter(f => o.names.counties.includes(f.properties.county)).forEach(f => { const c = path.centroid(f); const t = f.properties.county + ' County'; items.push({key:'county:' + f.properties.county, text:t, x:c[0], y:c[1], off:-t.length * 4.3, most:false, county:true, rank:o.names.order.indexOf(f.properties.county)}); });
       items.sort((a, b) => a.rank - b.rank);
     }
-    const labels = [], boxes = [], max = sel ? 9 : (o.names ? 10 : 7);
+    const boxes = insets ? insets.map(it => [it.x - 4, it.y - 4, it.x + it.w + 4, it.y + it.h + 4]) : [];
+    const labels = [], max = sel ? 12 : (o.names ? 10 : 9);
     items.forEach(it => {
       if(labels.length >= max) return;
       let sx = it.x * k + tx + it.off; const sy = it.y * k + ty, tw = it.text.length * 8.6;
@@ -489,18 +518,96 @@ dash.calc('mdMost', {
       .attr('font-size', 16 / k).attr('stroke-width', 4 / k)
       .text(d => d.text);
 
-    // scale bar (Tufte/Monmonier: maps need a scale)
+    // locator boxes on the main map
+    r.gB.selectAll('rect').data(insets || [], d => d.key).join('rect').attr('class', 'fl-locator')
+      .attr('x', d => d.p0[0]).attr('y', d => d.p0[1]).attr('width', d => d.p1[0] - d.p0[0]).attr('height', d => d.p1[1] - d.p0[1]);
+
+    // inset panels
+    r.gI.selectAll('*').remove();
+    if(insets){
+      const T = FL.INSET_T;
+      insets.forEach(it => {
+        const m = it.m, ox = -it.p0[0] * m, oy = T - it.p0[1] * m;
+        const P = c => { const q = xy(c); return [q[0] * m + ox, q[1] * m + oy]; };
+        const gi = r.gI.append('g').attr('class', 'fl-inset').attr('transform', `translate(${it.x},${it.y})`);
+        gi.append('rect').attr('class', 'fl-inset-bg').attr('width', it.w).attr('height', it.h);
+        gi.append('text').attr('class', 'fl-inset-title').attr('x', 8).attr('y', 19).text(it.name);
+        const cid = 'fl-clip-' + r.name + '-' + it.key;
+        gi.append('clipPath').attr('id', cid).append('rect').attr('x', 0).attr('y', T).attr('width', it.w).attr('height', it.h - T);
+        const body = gi.append('g').attr('clip-path', `url(#${cid})`);
+        const gc = body.append('g').attr('transform', `translate(${ox},${oy}) scale(${m})`);
+        gc.selectAll('path').data(feats.filter(f => { const b = path.bounds(f); return !(b[1][0] < it.p0[0] || b[0][0] > it.p1[0] || b[1][1] < it.p0[1] || b[0][1] > it.p1[1]); }), f => f.properties.county).join('path')
+          .attr('class', countyClass).attr('d', path).style('fill', countyFill)
+          .on('mousemove', (ev, f) => { const d = kBy.get(f.properties.county); if(d) show(ev, d, 'county'); })
+          .on('mouseleave', () => FL.hideTip(r))
+          .on('click', (ev, f) => { const d = kBy.get(f.properties.county); if(o.interactive) pickCounty(f); else if(d) show(ev, d, 'county'); });
+        gc.selectAll('path.is-most-out').raise(); gc.selectAll('path.is-high').raise(); gc.selectAll('path.is-most').raise();
+        const list = C.data.filter(c => c.lon != null && FL.inBox(c, it.bbox)).sort((a, b) => (cityLive(a) - cityLive(b)) || (a.exposure === 'Most exposed') - (b.exposure === 'Most exposed'));
+        const ir = c => story ? baseR(c) * 1.15 + (cityLive(c) && rings && c.exposure === 'Highly exposed' ? 0.8 : 0) : Math.max(3, rs(c.pop2025 || 0) * 0.9);
+        body.append('g').selectAll('circle').data(list, d => d.name).join('circle')
+          .attr('class', cityClass).attr('cx', c => P(c)[0]).attr('cy', c => P(c)[1]).attr('r', ir).style('fill', cityFill);
+        // labels inside the inset
+        const ib = [], il = [];
+        list.filter(cityLive).sort(o.names ? ((a, b) => o.names.order.indexOf(a.name) - o.names.order.indexOf(b.name)) : byPri).forEach(c => {
+          if(il.length >= 9) return;
+          const p = P(c), tw = c.name.length * 8.6, off = ir(c) + 3;
+          for(const side of [1, -1]){
+            const sx = side > 0 ? p[0] + off : p[0] - off - tw;
+            const bx = [sx - 2, p[1] - 13, sx + tw + 2, p[1] + 5];
+            if(bx[0] < 2 || bx[2] > it.w - 2 || bx[1] < T + 2 || bx[3] > it.h - 24) continue;
+            if(ib.some(q => !(bx[2] < q[0] || bx[0] > q[2] || bx[3] < q[1] || bx[1] > q[3]))) continue;
+            ib.push(bx); il.push({c, x:sx, y:p[1] + 5}); break;
+          }
+        });
+        body.append('g').selectAll('text').data(il).join('text').attr('class', d => 'fl-lbl' + (d.c.exposure === 'Most exposed' ? ' is-most' : ''))
+          .attr('x', d => d.x).attr('y', d => d.y).attr('font-size', 16).attr('stroke-width', 4).text(d => d.c.name);
+        body.append('g').selectAll('circle').data(list, d => d.name).join('circle').attr('class', 'fl-hit' + (o.interactive ? ' is-click' : ''))
+          .attr('cx', c => P(c)[0]).attr('cy', c => P(c)[1]).attr('r', c => Math.max(9, ir(c) + 3))
+          .on('mousemove', (ev, c) => show(ev, c, 'city')).on('mouseleave', () => FL.hideTip(r))
+          .on('click', (ev, c) => { ev.stopPropagation(); if(o.interactive) pickCity(c); else show(ev, c, 'city'); });
+        // inset scale bar
+        const ppm = it.m * FL.pxPerMile(proj, it.bbox);
+        const L = [1, 2, 5, 10, 20].find(v => v * ppm >= 36) || 20, len = L * ppm;
+        gi.append('path').attr('class', 'fl-scale-line').attr('d', `M${it.w - 12 - len},${it.h - 14}v6h${len}v-6`);
+        gi.append('text').attr('class', 'fl-scale-text').attr('x', it.w - 16 - len).attr('y', it.h - 7).attr('text-anchor', 'end').text(L + (L === 1 ? ' mile' : ' miles'));
+      });
+    }
+
+    // scale bar for the main map (Tufte/Monmonier: maps need a scale)
     const ctr = proj.invert([(w / 2 - tx) / k, (h / 2 - ty) / k]);
-    const p0 = proj(ctr), p1 = proj([ctr[0] + 1, ctr[1]]);
-    const pxPerMile = Math.abs(p1[0] - p0[0]) * k / (69.17 * Math.cos(ctr[1] * Math.PI / 180));
+    const pxPerMile = FL.pxPerMile(proj, [[ctr[0], ctr[1]], [ctr[0], ctr[1]]]) * k;
     const L = [1, 2, 5, 10, 25, 50, 100].find(m => m * pxPerMile >= 48) || 100, len = L * pxPerMile;
     r.gS.selectAll('*').remove();
     const sy0 = h - 12, sx0 = 10;
     r.gS.append('path').attr('d', `M${sx0},${sy0 - 6}V${sy0}H${sx0 + len}V${sy0 - 6}`).attr('class', 'fl-scale-line');
     r.gS.append('text').attr('x', sx0 + len + 8).attr('y', sy0 + 1).attr('class', 'fl-scale-text').text(L + (L === 1 ? ' mile' : ' miles'));
   };
+  FL.pxPerMile = (proj, b) => { const lon = (b[0][0] + b[1][0]) / 2, lat = (b[0][1] + b[1][1]) / 2; const p0 = proj([lon, lat]), p1 = proj([lon + 1, lat]); return Math.abs(p1[0] - p0[0]) / (69.17 * Math.cos(lat * Math.PI / 180)); };
+  FL.INSET_T = 28;
+  // Fit both insets, at one shared scale, into the open water west of the peninsula and south of the Panhandle.
+  FL.layoutInsets = function(proj, w, h){
+    const x0 = 8, x1 = proj([-83.2, 27.5])[0] - 14, y0 = proj([-84.5, 29.5])[1] + 10, y1 = h - 34;
+    const W = x1 - x0, H = y1 - y0, T = FL.INSET_T, gap = 14;
+    if(w < 520 || W < 160 || H < 160) return null;
+    const S = FL.INSETS.map(it => { const p0 = proj([it.bbox[0][0], it.bbox[1][1]]), p1 = proj([it.bbox[1][0], it.bbox[0][1]]); return Object.assign({p0, p1, pw:p1[0] - p0[0], ph:p1[1] - p0[1]}, it); });
+    const [a, b] = S;
+    const side = Math.min((W - gap) / (a.pw + b.pw), (H - T) / Math.max(a.ph, b.ph));
+    const stack = Math.min(W / Math.max(a.pw, b.pw), (H - 2 * T - gap) / (a.ph + b.ph));
+    const m = Math.min(7, Math.max(side, stack));
+    if(m < 2) return null;
+    S.forEach(s => { s.m = m; s.w = Math.max(150, s.pw * m); s.h = T + s.ph * m; });
+    if(side >= stack){ a.x = x0; b.x = x0 + a.w + gap; a.y = y1 - a.h; b.y = y1 - b.h; }
+    else { a.x = x0; b.x = x0; a.y = y0; b.y = y0 + a.h + gap; }
+    if(S.some(s => s.x + s.w > x1 + 6 || s.y < y0 - 2)) return null;
+    return S;
+  };
 
-  dash.draw('storymap', FL.mapDrawer('story', () => Object.assign({interactive:false, fillHeight:true}, FL.STEPS[FL.state.step])));
+  FL.labelFirst = st => {
+    if(st.county === 'Miami-Dade'){ const m = dash.data('mdMost'); return m.status === 'ok' ? m.data.map(d => d.name) : []; }
+    if(st.labelGroup){ const b = dash.data('bigNames'); return b.status === 'ok' ? b.data.filter(d => d.group === st.labelGroup).map(d => d.name) : []; }
+    return [];
+  };
+  dash.draw('storymap', FL.mapDrawer('story', () => { const st = FL.STEPS[FL.state.step]; return Object.assign({interactive:false, fillHeight:true, labelFirst:FL.labelFirst(st)}, st); }));
   dash.draw('map', FL.mapDrawer('explore', () => ({interactive:true, view:FL.state.view, county:FL.state.county, city:FL.state.city,
     label:'Map of ' + (FL.state.county ? FL.state.county + ' County' : 'Florida') + '. Most exposed places in crimson, highly exposed with crimson rings; gray shows ' + FL.VIEWS[FL.state.view].name + '. Use Tab to move between places.'})));
 

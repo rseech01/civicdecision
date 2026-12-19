@@ -287,3 +287,25 @@ a{color:inherit}
 @media print{.fl-progress-row{display:none}}
 .fl-statewide .fl-kpi-l{font:400 16px/1.35 var(--sans);color:var(--ink-2)}
 @media (max-width:900px){.fl-graphic .fl-ramp .fl-sw{width:12px}}
+
+/* ---------- v4: map detail ---------- */
+:root{--fl-mute:#EFEAE0;--fl-mute-dot:#CFC7B8}
+html[data-theme="dark"]{
+  --g0:#33302B;--g1:#4A4640;--g2:#625C53;--g3:#7E766A;--g4:#9C9384;
+  --fl-mute:#201E1B;--fl-mute-dot:#3E3A34;
+}
+.fl-city{stroke:var(--color-bg);stroke-width:1;vector-effect:non-scaling-stroke}
+.fl-city.is-most{stroke:var(--color-bg);stroke-width:1.2}
+.fl-city.is-high{stroke:var(--fl-crimson);stroke-width:2.2}
+.fl-city.is-out{stroke:none}
+.fl-city.is-sel{stroke:var(--ink);stroke-width:3}
+.fl-county.is-out{stroke-opacity:.55}
+.fl-county.is-most-out{stroke:var(--fl-crimson);stroke-width:1.6;stroke-opacity:1}
+.fl-locator{fill:none;stroke:var(--ink-2);stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}
+.fl-inset-bg{fill:var(--color-bg);stroke:var(--ink-2);stroke-width:1}
+.fl-inset-title{font:600 16px var(--sans);fill:var(--ink)}
+.fl-inset .fl-county{stroke-width:.8}
+.fl-mapmeta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 28px}
+.fl-mapmeta .fl-maptitle{flex:0 1 auto}
+@media (max-width:900px){.fl-graphic .fl-mapmeta{gap:4px}}
+.fl-city.is-most{stroke:var(--ink);stroke-width:1}
