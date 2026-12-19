@@ -309,3 +309,44 @@ html[data-theme="dark"]{
 .fl-mapmeta .fl-maptitle{flex:0 1 auto}
 @media (max-width:900px){.fl-graphic .fl-mapmeta{gap:4px}}
 .fl-city.is-most{stroke:var(--ink);stroke-width:1}
+
+/* ---------- v5: navigation ---------- */
+.fl-mapwrap{position:relative}
+.fl-svg{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.fl-svg.is-hot{cursor:pointer}
+.fl-svg.is-zoomable{cursor:grab}
+.fl-svg.is-zoomable.is-hot{cursor:pointer}
+.fl-svg.is-dragging{cursor:grabbing}
+.fl-hit{pointer-events:none;fill:transparent;stroke:none}
+.fl-county{pointer-events:visiblePainted}
+.fl-hotring{fill:none;stroke:var(--ink);stroke-width:2.5;pointer-events:none}
+.fl-scale-bg{fill:var(--color-bg);opacity:.85}
+.fl-zoom{position:absolute;top:6px;right:6px;z-index:5;display:grid;grid-template-columns:repeat(3,36px);gap:4px;background:var(--color-bg);padding:4px;border:1px solid var(--rule);border-radius:2px}
+.fl-zbtn{appearance:none;width:36px;height:36px;padding:0;border:1px solid var(--rule);border-radius:2px;background:var(--pop-bg);color:var(--ink);font:600 20px/1 var(--sans);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.fl-zbtn:hover:not([disabled]){border-color:var(--ink)}
+.fl-zbtn[disabled]{color:var(--ink-2);opacity:.45;cursor:default}
+.fl-zpad{display:none;grid-column:1 / -1;grid-template-columns:repeat(4,36px);gap:4px;justify-content:space-between}
+.fl-zoom.is-zoomed{grid-template-columns:repeat(3,36px)}
+.fl-zoom.is-zoomed .fl-zpad{display:grid;grid-template-columns:repeat(4,1fr);width:116px}
+.fl-zpad .fl-zbtn{width:26px;height:28px;font-size:16px}
+.fl-citylist{list-style:none;margin:6px 0 0;padding:0;max-height:420px;overflow:auto;border-top:1px solid var(--rule)}
+.fl-cityrow{appearance:none;width:100%;display:grid;grid-template-columns:18px minmax(0,1fr) minmax(48px,90px) 52px;align-items:center;gap:8px;background:none;border:0;border-bottom:1px solid var(--rule);min-height:36px;padding:4px 2px;font:400 16px var(--sans);color:var(--ink);cursor:pointer;text-align:left}
+.fl-cityrow:hover,.fl-cityrow:focus-visible{background:var(--paper-2)}
+.fl-rowname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl-rowbar{position:relative;display:block;height:8px;background:var(--rule)}
+.fl-rowbar-fill{position:absolute;left:0;top:0;bottom:0;background:var(--ink-2)}
+.fl-rowbar-fill.is-most{background:var(--fl-crimson)}
+.fl-rowval{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.fl-prevnext{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.fl-pn{min-height:40px;padding:0 12px;font-weight:500}
+.fl-pn-pos{font:400 16px var(--sans);color:var(--ink-2)}
+/* F: profile rows wrap instead of overflowing */
+.fl-exploresplit .fl-side,.fl-detail{min-width:0;overflow-wrap:anywhere}
+.fl-cmp{grid-template-columns:minmax(0,1.4fr) auto minmax(36px,1fr) auto}
+.fl-cmp .fl-tip-l,.fl-cmp .fl-tip-m{white-space:normal}
+.fl-dl dd{overflow-wrap:anywhere}
+@media (max-width:900px){.fl-zoom{grid-template-columns:repeat(3,32px)}.fl-zbtn{width:32px;height:32px}}
+@media print{.fl-zoom{display:none}}
+.fl-mapbox-story{min-height:0}
+.fl-graphic{overflow:hidden}
+@media (max-height:620px) and (max-width:900px){.fl-graphic .fl-progress-row{display:none}}

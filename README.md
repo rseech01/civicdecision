@@ -44,6 +44,15 @@ then open http://localhost:8000/. (Opening `index.html` straight from disk also 
 - Submit `https://www.civicdecision.com/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
 - Check the preview card with any social link debugger.
 
+## Versions
+
+The version is shown in the page footer. When you publish an update, change the `fl-version` line near the end of `index.html` and the `"version"` value in its structured data (search for `"version"`).
+
+- 1.3 (December 19, 2026): easier mouse navigation: pointer snaps to the nearest place, clickable names, zoom and pan buttons with drag to pan, county city list with previous/next, counties framed on their cities, no stray neighbor dots, profile no longer overflows.
+- 1.2 (December 19, 2026): close-up insets for Southeast Florida and Tampa Bay, clearer dots and labels, sharper dark-mode grays.
+- 1.1 (December 19, 2026): eight-chapter story; public-safety comparison; homeowner savings; local officials' estimates; chapter indicator; shareable links.
+- 1.0 (December 19, 2026): editorial site for Cloudflare Pages.
+
 ## Data
 
 Compiled December 18, 2026; updated December 19, 2026.
