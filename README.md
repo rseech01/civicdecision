@@ -1,26 +1,57 @@
-# Florida Amendment 3 impact map: web files
+# Florida Amendment 3 impact map — civicdecision.com
 
-Upload everything in this folder to the web folder that will serve the map, for example `https://yourdomain.org/florida-amendment-3-map/`.
+A single static page: one scrolling article with a sticky map, an Explore section, the full city and county table, and sources with the underlying data. No build step, no server code, no third-party requests (fonts, scripts and data are all in this repo).
 
-| File | What it does |
-|---|---|
-| `index.html` | The map tool, with built-in search tags: title, description, canonical link, social preview tags and schema.org structured data (WebPage and Dataset). The headline numbers are already written into the page, and a plain list of every city and county is included for crawlers that don't run JavaScript. |
-| `og-image.png` | The 1200×630 preview image shown when the link is shared on LinkedIn, X, Slack and similar sites. |
-| `sitemap.xml` | Tells search engines the page exists. |
-| `robots.txt` | Lets all crawlers in and points them to the sitemap. |
+## Files
 
-## Before you upload: set the real address
+```
+index.html            the page (headline numbers, SEO tags and a no-JavaScript list are in the HTML)
+assets/site.css       editorial styles (light and dark)
+assets/js/app.js      map, story, explore, table and sources code
+assets/js/data.js     all data: 411 cities, 67 counties, county shapes, source tables
+assets/js/d3.min.js   D3 v7 (ISC licence)
+assets/fonts/         Source Serif 4 and Inter, self-hosted (SIL Open Font Licence files included)
+assets/og-image.png   1200×630 social preview
+favicon.svg
+robots.txt, sitemap.xml
+_headers              Cloudflare Pages security and cache headers
+```
 
-Every file uses the placeholder `https://www.example.com/florida-amendment-3-map/`. Find and replace it in `index.html`, `sitemap.xml` and `robots.txt` with the real address, keeping the trailing slash.
+## Deploy: GitHub → Cloudflare Pages
 
-## Where each file goes
+1. Create a new GitHub repository (for example `civicdecision`) and push the contents of this folder to its root, so `index.html` sits at the top level.
+2. In the Cloudflare dashboard go to **Workers & Pages → Create → Pages → Connect to Git**, and pick the repository.
+3. Build settings:
+   - Framework preset: **None**
+   - Build command: **leave empty**
+   - Build output directory: **`/`** (the repository root)
+4. Save and deploy. Every push to the main branch redeploys; other branches get preview URLs.
+5. Custom domain: in the Pages project open **Custom domains → Set up a domain**, add `www.civicdecision.com`, and follow the DNS prompt (a CNAME to the `*.pages.dev` address; automatic if the domain's DNS is on Cloudflare). Optionally add a Redirect Rule so `civicdecision.com` → `https://www.civicdecision.com/`.
 
-- `index.html`, `og-image.png` and `sitemap.xml` go in the map's folder.
-- `robots.txt` only works at the site root (`https://yourdomain.org/robots.txt`). If the site already has one, don't replace it: add this one line to it:
-  `Sitemap: https://yourdomain.org/florida-amendment-3-map/sitemap.xml`
+## If the address changes
 
-## After it is live
+The canonical URL `https://www.civicdecision.com/` appears in `index.html` (canonical, Open Graph, Twitter and JSON-LD tags), `robots.txt` and `sitemap.xml`. Find and replace it in those three files.
 
-1. In Google Search Console, add the site, submit the sitemap URL and use URL Inspection to request indexing.
-2. In Bing Webmaster Tools, submit the same sitemap. Bing also feeds DuckDuckGo and Yahoo.
-3. Check the structured data with Google's Rich Results Test (search.google.com/test/rich-results), and the social preview with LinkedIn's Post Inspector.
+## Test locally
+
+```
+python3 -m http.server 8000
+```
+then open http://localhost:8000/. (Opening `index.html` straight from disk also works.)
+
+## After launch
+
+- Submit `https://www.civicdecision.com/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
+- Check the preview card with any social link debugger.
+
+## Data
+
+Compiled December 18, 2026; updated December 19, 2026.
+- Amendment 3 losses: Florida Office of Economic and Demographic Research (EDR) estimates, assuming 2025 tax rates. Counties also show the Florida Association of Counties estimate.
+- Budgets: EDR local government fiscal data (DFS annual financial reports).
+- Public-safety spending (police, fire, emergency; account 52x, governmental funds, mostly FY2025): EDR expenditure files for every city and county.
+- Population and migration: U.S. Census Bureau Vintage 2025.
+- How the amendment works and homeowner savings: Florida TaxWatch, NBC 6, FOX 13, WLRN/State Affairs (Florida Realtors' estimate), Axios Miami (Miami-Dade property appraiser), Leon County.
+- Local officials' own estimates: 16 local news reports.
+
+Full citations and every source table are in the page's "Sources and method" section.

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.example.com/florida-amendment-3-map/sitemap.xml
+Sitemap: https://www.civicdecision.com/sitemap.xml
